@@ -130,14 +130,17 @@ export function AppSidebar() {
             </div>
           </div>
           <Separator />
-          <a
-            href="/api/logout"
-            className="flex items-center gap-2 text-sm text-muted-foreground hover-elevate active-elevate-2 px-3 py-2 rounded-md transition-colors"
+          <button
+            onClick={async () => {
+              await fetch('/api/logout', { method: 'POST' });
+              window.location.href = '/';
+            }}
+            className="w-full flex items-center gap-2 text-sm text-muted-foreground hover-elevate active-elevate-2 px-3 py-2 rounded-md transition-colors"
             data-testid="button-logout"
           >
             <LogOut className="h-4 w-4" />
             <span>Sair</span>
-          </a>
+          </button>
         </div>
       </SidebarFooter>
     </Sidebar>

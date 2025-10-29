@@ -27,13 +27,14 @@ export const sessions = pgTable(
 export const userRoles = ["admin", "leader"] as const;
 export type UserRole = typeof userRoles[number];
 
-// Users table - Extended for Replit Auth with roles
+// Users table - Local authentication with username/password
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  email: varchar("email").unique(),
+  username: varchar("username", { length: 100 }).notNull().unique(),
+  password: varchar("password", { length: 255 }).notNull(), // Hashed password
+  email: varchar("email"),
   firstName: varchar("first_name"),
   lastName: varchar("last_name"),
-  profileImageUrl: varchar("profile_image_url"),
   role: varchar("role", { length: 20 }).notNull().default("leader"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
@@ -43,6 +44,12 @@ export const usersRelations = relations(users, ({ many }) => ({
   operatorsAsLeader: many(operators),
 }));
 
+export const insertUserSchema = createInsertSchema(users, {
+  username: z.string().min(3, "Usuário deve ter no mínimo 3 caracteres"),
+  password: z.string().min(4, "Senha deve ter no mínimo 4 caracteres"),
+}).omit({ id: true, createdAt: true, updatedAt: true });
+
+export type InsertUser = z.infer<typeof insertUserSchema>;
 export type UpsertUser = typeof users.$inferInsert;
 export type User = typeof users.$inferSelect;
 

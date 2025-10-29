@@ -1,8 +1,12 @@
 // API routes implementation
 import type { Express } from "express";
 import { createServer, type Server } from "http";
+import session from "express-session";
+import createMemoryStore from "memorystore";
+import passport from "passport";
 import { storage } from "./storage";
-import { setupAuth, isAuthenticated, isAdmin } from "./replitAuth";
+import { setupLocalAuth, ensureAdminUser } from "./localAuth";
+import { isAuthenticated, isAdmin } from "./authMiddleware";
 import {
   insertOperatorSchema,
   insertAttendanceRecordSchema,
@@ -12,20 +16,80 @@ import {
 import { z } from "zod";
 
 export async function registerRoutes(app: Express): Promise<Server> {
-  // Auth middleware setup
-  await setupAuth(app);
+  // Session configuration
+  const MemoryStore = createMemoryStore(session);
+  app.use(
+    session({
+      secret: process.env.SESSION_SECRET || "dev-secret-change-in-production",
+      resave: false,
+      saveUninitialized: false,
+      store: new MemoryStore({
+        checkPeriod: 86400000, // prune expired entries every 24h
+      }),
+      cookie: {
+        maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
+      },
+    })
+  );
+
+  // Passport initialization
+  app.use(passport.initialize());
+  app.use(passport.session());
+
+  // Setup local authentication strategy
+  setupLocalAuth(storage);
+
+  // Ensure default admin user exists
+  await ensureAdminUser(storage);
 
   // ==================== AUTH ROUTES ====================
-  app.get('/api/auth/user', isAuthenticated, async (req: any, res) => {
+  
+  // Login route
+  app.post('/api/login', (req, res, next) => {
+    passport.authenticate('local', (err: any, user: any, info: any) => {
+      if (err) {
+        return next(err);
+      }
+      if (!user) {
+        return res.status(401).json({ message: info?.message || "Login failed" });
+      }
+      req.logIn(user, (err) => {
+        if (err) {
+          return next(err);
+        }
+        // Don't return password in response
+        const { password, ...userWithoutPassword } = user;
+        return res.json(userWithoutPassword);
+      });
+    })(req, res, next);
+  });
+
+  // Logout route
+  app.post('/api/logout', (req, res) => {
+    req.logout((err) => {
+      if (err) {
+        return res.status(500).json({ message: "Logout failed" });
+      }
+      res.json({ message: "Logged out successfully" });
+    });
+  });
+
+  // Get current user
+  app.get('/api/auth/user', isAuthenticated, async (req, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.user!.id;
       const user = await storage.getUser(userId);
       
       if (!user) {
         return res.status(404).json({ message: "User not found" });
       }
       
-      res.json(user);
+      // Don't return password
+      const { password, ...userWithoutPassword } = user;
+      res.json(userWithoutPassword);
     } catch (error) {
       console.error("Error fetching user:", error);
       res.status(500).json({ message: "Failed to fetch user" });
@@ -37,7 +101,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Get all operators (filtered by leader if not admin)
   app.get('/api/operators', isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.user.id;
       const user = await storage.getUser(userId);
       
       if (!user) {
@@ -58,7 +122,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Get operator by ID
   app.get('/api/operators/:id', isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.user.id;
       const user = await storage.getUser(userId);
       const operator = await storage.getOperatorById(req.params.id);
 
@@ -81,7 +145,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Create single operator
   app.post('/api/operators', isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.user.id;
       const user = await storage.getUser(userId);
 
       // Validate request body
@@ -106,7 +170,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Create multiple operators (bulk)
   app.post('/api/operators/bulk', isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.user.id;
       const user = await storage.getUser(userId);
 
       // Validate array of operators
@@ -133,7 +197,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Update operator
   app.patch('/api/operators/:id', isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.user.id;
       const user = await storage.getUser(userId);
       const operator = await storage.getOperatorById(req.params.id);
 
@@ -163,7 +227,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Delete operator
   app.delete('/api/operators/:id', isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.user.id;
       const user = await storage.getUser(userId);
       const operator = await storage.getOperatorById(req.params.id);
 
@@ -189,7 +253,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Get attendance records for a date range
   app.get('/api/attendance', isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.user.id;
       const user = await storage.getUser(userId);
       
       const { startDate, endDate, operatorId } = req.query;
@@ -222,7 +286,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Upsert attendance record (create or update)
   app.post('/api/attendance', isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.user.id;
       const user = await storage.getUser(userId);
 
       // Validate request body
@@ -288,7 +352,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Get dashboard metrics
   app.get('/api/metrics', isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.user.id;
       const user = await storage.getUser(userId);
       
       const { startDate, endDate } = req.query;
