@@ -1,0 +1,31 @@
+#!/bin/bash
+
+echo "========================================"
+echo "📋 VARIÁVEIS PARA COPIAR PARA A VERCEL"
+echo "========================================"
+echo ""
+echo "Copie e cole cada linha abaixo na Vercel:"
+echo "Settings → Environment Variables"
+echo ""
+echo "========================================"
+echo ""
+
+echo "DATABASE_URL=$DATABASE_URL"
+echo ""
+echo "PGHOST=$PGHOST"
+echo ""
+echo "PGDATABASE=$PGDATABASE"
+echo ""
+echo "PGUSER=$PGUSER"
+echo ""
+echo "PGPASSWORD=$PGPASSWORD"
+echo ""
+echo "PGPORT=$PGPORT"
+echo ""
+
+echo "SESSION_SECRET=$(node -e "console.log(require('crypto').randomBytes(32).toString('hex'))")"
+echo ""
+
+echo "========================================"
+echo "✅ PRONTO! Copie todas as linhas acima"
+echo "========================================"
