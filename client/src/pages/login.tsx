@@ -147,14 +147,6 @@ export default function Login() {
                 </Button>
               </form>
             </Form>
-
-            <div className="mt-6 p-4 bg-muted/50 rounded-lg">
-              <p className="text-xs text-muted-foreground text-center">
-                Usuário padrão: <span className="font-mono font-semibold">admin</span>
-                <br />
-                Senha padrão: <span className="font-mono font-semibold">admin</span>
-              </p>
-            </div>
           </CardContent>
         </Card>
       </div>
