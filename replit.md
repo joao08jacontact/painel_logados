@@ -11,7 +11,7 @@ Portal web para controle e monitoramento de presença, faltas, atestados e outro
 - **Frontend**: React + TypeScript + Wouter (routing) + TanStack Query + shadcn/ui
 - **Backend**: Express.js + TypeScript
 - **Database**: PostgreSQL (Neon) via Drizzle ORM
-- **Authentication**: Replit Auth (OAuth2/OIDC)
+- **Authentication**: Local Username/Password com Passport.js + Bcrypt
 - **Charts**: Recharts
 - **Styling**: Tailwind CSS
 
@@ -20,8 +20,9 @@ Portal web para controle e monitoramento de presença, faltas, atestados e outro
 ### Tabelas Principais
 
 1. **users** - Usuários autenticados com roles (admin, leader)
-   - Campos: id, email, firstName, lastName, profileImageUrl, role
-   - Autenticação via Replit Auth
+   - Campos: id, username, password (bcrypt hash), email, firstName, lastName, role
+   - Autenticação via username/password local
+   - Usuário admin padrão criado automaticamente (admin/admin)
 
 2. **operators** - Operadores cadastrados no sistema
    - Campos: id, name, code, leaderId, operation, shift
@@ -31,7 +32,7 @@ Portal web para controle e monitoramento de presença, faltas, atestados e outro
    - Campos: id, operatorId, date, status, notes
    - Status possíveis: presente, home_office, falta_injustificada, atestado, falta_compensacao, demitido, afastado, ferias, dispensa
 
-4. **sessions** - Sessões de autenticação (Replit Auth)
+4. **sessions** - Sessões de autenticação (Express Session com Memorystore)
 
 ## Funcionalidades Principais
 
@@ -116,11 +117,12 @@ Portal web para controle e monitoramento de presença, faltas, atestados e outro
 ## Fluxos de Usuário
 
 ### Primeiro Acesso
-1. Landing page com botão "Entrar"
-2. Redirect para Replit Auth
-3. Login via Google/GitHub/Email
-4. Redirect para Dashboard
-5. Sistema identifica role (primeiro usuário = admin)
+1. Página de login com campos de usuário e senha
+2. Digite credenciais padrão: admin/admin
+3. Sistema valida credenciais com bcrypt
+4. Cria sessão com express-session
+5. Redirect para Dashboard
+6. Usuário admin padrão já existe no sistema
 
 ### Líder - Marcar Presença
 1. Acessa Dashboard
@@ -165,7 +167,8 @@ Portal web para controle e monitoramento de presença, faltas, atestados e outro
 
 ### ✅ Fase 2: Backend (Concluído)
 - [x] Configurar database com Drizzle
-- [x] Implementar Replit Auth
+- [x] Implementar autenticação local com Passport.js
+- [x] Hash de senhas com bcrypt
 - [x] Criar API endpoints para operators
 - [x] Criar API endpoints para attendance
 - [x] Criar API endpoints para admin
@@ -202,7 +205,9 @@ Portal web para controle e monitoramento de presença, faltas, atestados e outro
 - Express.js
 - Drizzle ORM
 - Neon Serverless (PostgreSQL)
-- Passport + OpenID Client (auth)
+- Passport.js (autenticação local)
+- Bcrypt (hash de senhas)
+- Express Session (gerenciamento de sessões)
 - Zod (validação)
 
 ### Dev Tools
@@ -258,10 +263,16 @@ npm test
 
 - Armazenamento atual: **PostgreSQL (Neon)** via Drizzle ORM
 - Dados persistidos em banco de dados
-- Migração para Firebase planejada para fase futura (opcional)
-- Primeiro usuário autenticado recebe role "admin" automaticamente
+- **Autenticação**: Sistema local com username/password (não usa OAuth)
+- **Usuário padrão**: admin/admin (criado automaticamente na inicialização)
+- **Segurança**: Senhas criptografadas com bcrypt, sessões seguras com httpOnly cookies
 - Líderes só visualizam operadores onde `operator.leaderId = user.id`
 - Sistema completo e funcional, pronto para uso em produção
+
+### Credenciais de Acesso Padrão
+- **Usuário**: admin
+- **Senha**: admin
+- Este usuário tem permissões de administrador completas
 
 ## Melhorias Implementadas
 
@@ -284,3 +295,13 @@ npm test
 - Métricas atualizadas após criação de operadores
 - Queries invalidadas corretamente após mutações
 - Dados sempre sincronizados
+
+### Autenticação Local (Outubro 2025)
+- Migração completa de Replit Auth OIDC para autenticação local
+- Sistema de username/password com bcrypt hashing
+- Passport.js com estratégia local
+- Express-session com Memorystore
+- Usuário admin padrão criado automaticamente
+- Senhas nunca expostas em respostas da API
+- Cookies seguros (httpOnly, sameSite, secure em produção)
+- Sessões com 7 dias de validade
